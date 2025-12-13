@@ -178,8 +178,9 @@ const Chat = () => {
 					throw new Error(data.message);
 				}
 
-
-				dispatch(addMessage({ id: data.id, loved: data.loved, role: 'model', content: data.content.text }));
+				dispatch(
+					addMessage({ id: data.id, loved: data.loved, role: 'model', content: data.content.text })
+				);
 
 				if (data.isNewChat && !data.tempChat) {
 					dispatch(addOneChat({ title: data.content.title, id: data.content.chatId }));
@@ -194,7 +195,7 @@ const Chat = () => {
 					smartScroll();
 				}
 			} catch (error) {
-				toast.error(error.message);
+				toast.error('Api quota limit exceeded');
 			} finally {
 				dispatch(setTyping(false));
 				dispatch(setWaiting(false));
@@ -285,7 +286,7 @@ const Chat = () => {
 	};
 
 	return (
-		<div className="flex-1 flex flex-col h-[100dvh] dark:bg-[#212121] bg-white overflow-hidden">
+		<div className='flex-1 flex flex-col h-[100dvh] dark:bg-[#212121] bg-white overflow-hidden'>
 			<TopBar
 				setShowModel={() => {}}
 				models={[

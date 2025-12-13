@@ -257,7 +257,8 @@ const AuthPage = () => {
                     onChange={handleInputChange}
                     required
                     className="w-full px-4 py-3 rounded-lg border bg-white border-gray-300 text-black placeholder-gray-500 focus:border-blue-500 focus:ring-blue-500 dark:bg-zinc-700 dark:border-zinc-600 dark:text-white dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-opacity-50"
-                    placeholder="Enter your email"
+                    // placeholder="Enter your email"
+                    placeholder={!isSignUp ? "asadtest2@gmail.com" : "Enter your email"}
                   />
                 </motion.div>
 
@@ -281,7 +282,8 @@ const AuthPage = () => {
                     onChange={handleInputChange}
                     required
                     className="w-full px-4 py-3 rounded-lg border bg-white border-gray-300 text-black placeholder-gray-500 focus:border-blue-500 focus:ring-blue-500 dark:bg-zinc-700 dark:border-zinc-600 dark:text-white dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-opacity-50"
-                    placeholder="Enter your password"
+                    // placeholder="Enter your password"
+                    placeholder={!isSignUp ? "asadtest" : "Enter your password"}
                   />
                 </motion.div>
 
