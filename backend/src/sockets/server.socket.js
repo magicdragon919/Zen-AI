@@ -31,14 +31,14 @@ export function setupSocket(server) {
 
 	userNamespace.on('connection', socket => {
 		socket.on('message', obj => {
-			setTimeout(() => {
-				success: false,
-					socket.emit('response', {
-						message:
-							'We’re sorry, but our AI service is temporarily unavailable due to API quota limits. We are working on resolving this issue as quickly as possible. Please try again later, and thank you for your patience.',
-					});
-			}, 1000);
-			return;
+			// setTimeout(() => {
+			// 	success: false,
+			// 		socket.emit('response', {
+			// 			message:
+			// 				'We’re sorry, but our AI service is temporarily unavailable due to API quota limits. We are working on resolving this issue as quickly as possible. Please try again later, and thank you for your patience.',
+			// 		});
+			// }, 1000);
+			// return;
 			try {
 				const userId = getTokenFromSocket(socket);
 				if (!userId) {
@@ -95,14 +95,14 @@ export function setupSocket(server) {
 
 	sandboxNamespace.on('connection', socket => {
 		socket.on('message', obj => {
-			setTimeout(() => {
-				success: false,
-					socket.emit('response', {
-						message:
-							'We’re sorry, but our AI service is temporarily unavailable due to API quota limits. We are working on resolving this issue as quickly as possible. Please try again later, and thank you for your patience.',
-					});
-			}, 1000);
-			return;
+			// setTimeout(() => {
+			// 	success: false,
+			// 		socket.emit('response', {
+			// 			message:
+			// 				'We’re sorry, but our AI service is temporarily unavailable due to API quota limits. We are working on resolving this issue as quickly as possible. Please try again later, and thank you for your patience.',
+			// 		});
+			// }, 1000);
+			// return;
 			let { message, chatId } = JSON.parse(obj);
 			const isNewChat = chatId === 'null';
 

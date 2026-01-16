@@ -4,7 +4,7 @@ import messageModel from '../models/message.model.js';
 import sandboxLogModel from '../models/sandboxLog.model.js';
 import { createChat, deleteChat, saveDeletes } from '../services/db.service.js';
 import geminiService, { generateVectors } from '../services/gemini.service.js';
-import { addVectors, searchVectors } from '../services/vectors.service.js';
+import { addVectorsBatch, searchVectors } from '../services/vectors.service.js';
 
 export const getAllChatsController = async (req, res) => {
 	const { id: userId } = req.user;
@@ -53,26 +53,39 @@ export const chatController = async (socket, msg, chatId, userId, isNewChat, tem
 		const fetchedMessagesIds = [];
 
 		// Fetch previous messages for context
-		if (!isNewChat) {
-			const model = tempChat ? sandboxLogModel : messageModel;
-			const recentMessages = (
-				await model.find({ chatId }).sort({ createdAt: -1 }).limit(5).lean()
-			).reverse();
+		const recentMessagesPromise = await model
+			.find({ chatId })
+			.select('userMessage aiResponse _id')
+			.sort({ createdAt: -1 })
+			.limit(5)
+			.lean();
 
-			recentMessages.forEach(item => {
-				contents.push({ role: 'user', parts: [{ text: item.userMessage }] });
-				contents.push({ role: 'model', parts: [{ text: item.aiResponse }] });
-				fetchedMessagesIds.push(item._id.toString());
-			});
+		let similarMessagesPromise;
+		if (!tempChat) {
+			similarMessagesPromise = searchVectors(userMessageVectors, 5, { userId });
 		}
+
+		const [recentMessages, similarMessages] = await Promise.all([
+			recentMessagesPromise,
+			similarMessagesPromise,
+		]);
+
+		recentMessages.forEach(item => {
+			contents.push({ role: 'user', parts: [{ text: item.userMessage }] });
+			contents.push({ role: 'model', parts: [{ text: item.aiResponse }] });
+			fetchedMessagesIds.push(item._id.toString());
+		});
 
 		let userMessageVectors;
 		if (!tempChat) {
-			// Generate user vector
-			userMessageVectors = await generateVectors(msg);
+			try {
+				// Safely generate user vectors
+				userMessageVectors = await generateVectors(msg);
+			} catch (error) {
+				console.error('Error generating user vectors:', error);
+				userMessageVectors = []; // Return empty vector on error
+			}
 
-			// Search for similar messages in Pinecone
-			const similarMessages = await searchVectors(userMessageVectors, 5, { userId });
 			const SIMILARITY_THRESHOLD = 0.5;
 
 			const relevantMessages = similarMessages
@@ -94,7 +107,10 @@ export const chatController = async (socket, msg, chatId, userId, isNewChat, tem
 
 		contents.push({ role: 'user', parts: [{ text: msg }] });
 
-		const { text, title } = await geminiService(contents, isNewChat);
+		const { text, title = 'New Chat' } = await geminiService(contents, isNewChat);
+
+		// Trim the AI response to 1500 characters before using it for Pinecone embedding
+		const trimmedResponse = text.length > 1500 ? text.slice(0, 1500) : text;
 
 		// Create chat if new permanent chat
 		if (isNewChat && !tempChat) {
@@ -108,11 +124,11 @@ export const chatController = async (socket, msg, chatId, userId, isNewChat, tem
 				chatId,
 				userId,
 				userMessage: msg,
-				aiResponse: text,
+				aiResponse: trimmedResponse, // Store the trimmed response
 				loved: false,
 			});
 		} else {
-			await sandboxLogModel.create({ chatId, userMessage: msg, aiResponse: text });
+			await sandboxLogModel.create({ chatId, userMessage: msg, aiResponse: trimmedResponse });
 		}
 
 		socket.emit('response', {
@@ -123,19 +139,38 @@ export const chatController = async (socket, msg, chatId, userId, isNewChat, tem
 			statusCode: 200,
 			isNewChat,
 			tempChat: tempChat || false,
-			content: { text, chatId, ...(title && { title }) },
+			content: { text: trimmedResponse, chatId, ...(title && { title }) },
 		});
 
 		// Save vectors in Pinecone for permanent chats
 		if (!tempChat) {
-			const aiResponseVectors = await generateVectors(text);
-			const userMeta = { chatId, messageId: newMessage._id, userId, role: 'user', text: msg };
-			const aiMeta = { chatId, messageId: newMessage._id, userId, role: 'model', text };
+			let aiResponseVectors;
+			try {
+				// Safely generate AI response vectors
+				aiResponseVectors = await generateVectors(trimmedResponse);
+			} catch (error) {
+				console.error('Error generating AI response vectors:', error);
+				aiResponseVectors = []; // Return empty vector on error
+			}
 
-			await Promise.all([
-				addVectors(`${newMessage._id}-user`, userMeta, userMessageVectors),
-				addVectors(`${newMessage._id}-ai`, aiMeta, aiResponseVectors),
-			]);
+			const userMeta = { chatId, messageId: newMessage._id, userId, role: 'user', text: msg };
+			const aiMeta = {
+				chatId,
+				messageId: newMessage._id,
+				userId,
+				role: 'model',
+				text: trimmedResponse,
+			};
+
+			const vectors = [
+				{ id: `${newMessage._id}-user`, metadata: userMeta, values: userMessageVectors },
+				{ id: `${newMessage._id}-ai`, metadata: aiMeta, values: aiResponseVectors },
+			];
+
+			const batchUpsertResult = await addVectorsBatch(vectors);
+			if (!batchUpsertResult) {
+				console.error('Error in batch upsert');
+			}
 		}
 	} catch (error) {
 		socket.emit('response', {

@@ -22,6 +22,23 @@ export const addVectors = async (id, metadata, vectors) => {
 	}
 };
 
+export const addVectorsBatch = async vectors => {
+	try {
+		// Batch upsert: Accepting an array of vectors
+		const upsertData = vectors.map(({ id, metadata, values }) => ({
+			id,
+			metadata,
+			values,
+		}));
+
+		await zenAiIndex.upsert(upsertData); // Using the batch upsert
+		return true;
+	} catch (error) {
+		console.error('Error in batch upsert:', error);
+		return false;
+	}
+};
+
 export const searchVectors = async (queryVector, limit = 5, metadataFilter) => {
 	try {
 		const response = await zenAiIndex.query({
