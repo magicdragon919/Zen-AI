@@ -43,7 +43,7 @@ const Sidebar = ({ isOpen, setSidebarOpen, onToggle, theme }) => {
 	const logoutHandler = () => {
 		setTimeout(() => {
 			Cookies.remove('token');
-			navigate('/auth');
+			navigate('/');
 		}, 2000);
 	};
 	const accountDeleteHandler = async () => {

@@ -52,43 +52,50 @@ export const chatController = async (socket, msg, chatId, userId, isNewChat, tem
 
 		const fetchedMessagesIds = [];
 
-		// Fetch previous messages for context
-		const recentMessagesPromise = await model
-			.find({ chatId })
-			.select('userMessage aiResponse _id')
-			.sort({ createdAt: -1 })
-			.limit(5)
-			.lean();
+		// Prepare containers
+		let recentMessages = [];
+		let similarMessages = [];
+		let userMessageVectors = [];
 
-		let similarMessagesPromise;
-		if (!tempChat) {
-			similarMessagesPromise = searchVectors(userMessageVectors, 5, { userId });
+		// Fetch previous messages for context (only for existing chats)
+		if (!isNewChat) {
+			const model = tempChat ? sandboxLogModel : messageModel;
+			recentMessages = await model
+				.find({ chatId })
+				.select('userMessage aiResponse _id')
+				.sort({ createdAt: -1 })
+				.limit(5)
+				.lean();
+
+			// Maintain chronological order (oldest -> newest)
+			recentMessages = recentMessages.reverse();
+
+			recentMessages.forEach(item => {
+				contents.push({ role: 'user', parts: [{ text: item.userMessage }] });
+				contents.push({ role: 'model', parts: [{ text: item.aiResponse }] });
+				fetchedMessagesIds.push(item._id.toString());
+			});
 		}
 
-		const [recentMessages, similarMessages] = await Promise.all([
-			recentMessagesPromise,
-			similarMessagesPromise,
-		]);
-
-		recentMessages.forEach(item => {
-			contents.push({ role: 'user', parts: [{ text: item.userMessage }] });
-			contents.push({ role: 'model', parts: [{ text: item.aiResponse }] });
-			fetchedMessagesIds.push(item._id.toString());
-		});
-
-		let userMessageVectors;
+		// For permanent chats, generate user vectors and search for similar memories
 		if (!tempChat) {
 			try {
-				// Safely generate user vectors
 				userMessageVectors = await generateVectors(msg);
 			} catch (error) {
 				console.error('Error generating user vectors:', error);
-				userMessageVectors = []; // Return empty vector on error
+				userMessageVectors = [];
+			}
+
+			try {
+				similarMessages = await searchVectors(userMessageVectors, 5, { userId });
+			} catch (error) {
+				console.error('Error searching similar messages:', error);
+				similarMessages = [];
 			}
 
 			const SIMILARITY_THRESHOLD = 0.5;
 
-			const relevantMessages = similarMessages
+			const relevantMessages = (similarMessages || [])
 				.filter(item => item.score >= SIMILARITY_THRESHOLD)
 				.sort((a, b) => b.score - a.score)
 				.slice(0, 2);
