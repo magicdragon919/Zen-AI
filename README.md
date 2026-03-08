@@ -182,8 +182,7 @@ MIT License — see LICENSE file.
 **Asad Ali**  
 *Full Stack Web Developer*
 
-[![Email](https://img.shields.io/badge/Email-message.asadali@gmail.com-blue.svg)](mailto:message.asadali@gmail.com)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-blue.svg)](https://www.linkedin.com/in/asadaliofficials/)
-[![GitHub](https://img.shields.io/badge/GitHub-Follow-black.svg)](https://github.com/asadaliofficials)
+[![Email](https://img.shields.io/badge/Email-jundland.ops@gmail.com-blue.svg)](mailto:jundland.ops@gmail.com)
+[![GitHub](https://img.shields.io/badge/GitHub-Follow-black.svg)](https://github.com/magicdragon919)
 
 </div>
